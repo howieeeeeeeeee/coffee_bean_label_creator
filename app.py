@@ -1,144 +1,214 @@
 import io
-from flask import Flask, render_template, request, send_file
-from PIL import Image, ImageDraw, ImageFont
+import json
+import os
+import re
+from pathlib import Path
 
+from dotenv import load_dotenv
+from flask import Flask, jsonify, render_template, request, send_file
+from pymongo import MongoClient
+from pymongo.errors import PyMongoError
+
+from history import read_versions, save_workspace
+from mongo_sync import sync
+from artwork import render_label, render_menu, render_sheet
+from studio import (
+    ORIGINS,
+    DEFAULT_STOCK,
+    L2437,
+    REGIONS,
+    Invalid,
+    bean,
+    check,
+    initial_workspace,
+    label,
+    menu,
+    obj,
+    sheet,
+    workspace,
+)
+
+load_dotenv(Path(__file__).with_name(".env"))
 app = Flask(__name__)
+app.config.update(
+    MAX_CONTENT_LENGTH=10 * 1024 * 1024,
+    MODE=os.getenv("DEFAULT_DB", "local"),
+    DB_NAME=os.getenv("COFFEE_DB_NAME", "coffee_bean_studio"),
+)
 
 
-@app.route("/")
-def index():
-    return render_template("index.html")
-
-
-@app.route("/generate", methods=["POST"])
-def generate():
-    # Get form data
-    origin = request.form.get("origin")
-    bean_name = request.form.get("bean_name")
-    bean_english_name = request.form.get("bean_english_name")
-    processing = request.form.get("processing")
-    roast_level = request.form.get("roast_level")
-    flavor = request.form.get("flavor")
-    roasting_date = request.form.get("roasting_date")
-
-    action = request.form.get("action", "download")
-
-    # Load assets
-    template_img = Image.open("static/template.png")
-    origin_img = Image.open(f"static/images/origins/{origin}.png")
-
-    # Resize origin image to fixed height (approx 500px) while maintaining aspect ratio
-    desired_origin_height = 250
-    original_width, original_height = origin_img.size
-    aspect_ratio = original_width / original_height
-    new_origin_width = int(desired_origin_height * aspect_ratio)
-    origin_img = origin_img.resize(
-        (new_origin_width, desired_origin_height), Image.LANCZOS
-    )
-
-    # --- FONT LOADING ---
-    try:
-        font_size100 = ImageFont.truetype("static/fonts/SourceHanSerifTW-Bold.otf", 100)
-        font_size80 = ImageFont.truetype("static/fonts/SourceHanSerifTW-Bold.otf", 80)
-        font_size70 = ImageFont.truetype("static/fonts/SourceHanSerifTW-Bold.otf", 70)
-        font_size60 = ImageFont.truetype("static/fonts/SourceHanSerifTW-Bold.otf", 60)
-        font_size50 = ImageFont.truetype("static/fonts/SourceHanSerifTW-Bold.otf", 50)
-        font_size40 = ImageFont.truetype("static/fonts/SourceHanSerifTW-Bold.otf", 40)
-        font_size30 = ImageFont.truetype("static/fonts/SourceHanSerifTW-Bold.otf", 30)
-    except IOError:
-        print("Font not found, using default.")
-        font_size100 = ImageFont.load_default()
-        font_size80 = ImageFont.load_default()
-        font_size70 = ImageFont.load_default()
-        font_size60 = ImageFont.load_default()
-        font_size50 = ImageFont.load_default()
-        font_size40 = ImageFont.load_default()
-        font_size30 = ImageFont.load_default()
-
-    # Create a drawing context
-    draw = ImageDraw.Draw(template_img)
-
-    # Get image width for horizontal centering
-    image_width = template_img.width
-
-    # --- DRAW TEXT ---
-    # Chinese Origin Name (larger)
-    draw.text(
-        (image_width / 2, 100),
-        origin,
-        font=font_size60,
-        fill="#333333",
-        anchor="mm",
-    )
-    # Bean Name (Chinese)
-    draw.text(
-        (image_width / 2, 210),
-        bean_name,
-        font=font_size100,
-        fill="#333333",
-        anchor="mm",
-    )
-    # Bean Name (English)
-    draw.text(
-        (image_width / 2, 320),
-        bean_english_name,
-        font=font_size40,
-        fill="#555555",
-        anchor="mm",
-    )
-    # Processing
-    draw.text(
-        (image_width / 2, 440),
-        processing,
-        font=font_size50,
-        fill="#444444",
-        anchor="mm",
-    )
-    # Roast Level
-    draw.text(
-        (image_width / 2, 560),
-        roast_level,
-        font=font_size50,
-        fill="#666666",
-        anchor="mm",
-    )
-    # Flavor Notes
-    draw.text(
-        (image_width / 2, 640), flavor, font=font_size40, fill="#444444", anchor="mm"
-    )
-
-    # Paste origin map
-    origin_map_x = (template_img.width - origin_img.width) / 2
-    origin_map_y = 700  # Fixed Y-coordinate for the origin map
-    template_img.paste(origin_img, (int(origin_map_x), origin_map_y), origin_img)
-
-    # If roasting date is provided, draw it below the origin map
-    if roasting_date:
-        roasting_date_y = 1080
-        draw.text(
-            (image_width / 2, roasting_date_y),
-            f"{roasting_date}",
-            font=font_size40,
-            fill="#999999",
-            anchor="mm",
+def collection(mode=None):
+    mode = mode or app.config["MODE"]
+    key = "studio" if mode == app.config["MODE"] else "studio-" + mode
+    if key not in app.extensions:
+        name = app.config["DB_NAME"]
+        if mode not in ("local", "online") or not re.fullmatch(r"coffee_[A-Za-z0-9_-]{1,50}", name):
+            raise Invalid("configuration")
+        uri = (
+            os.getenv("MONGO_URI_LOCAL", "mongodb://127.0.0.1:27017/")
+            if mode == "local"
+            else os.getenv("MONGO_URI")
         )
+        if not uri:
+            raise Invalid("configuration")
+        # Never inherit the database named in a copied URI, or fail over to another server.
+        client = MongoClient(
+            uri, serverSelectionTimeoutMS=4000, connectTimeoutMS=4000, socketTimeoutMS=10000
+        )
+        app.extensions[key] = client[name]["workspace"]
+    return app.extensions[key]
 
-    # Save and send the image
-    img_io = io.BytesIO()
 
-    if action == "download_rotated":
-        template_img = template_img.rotate(90, expand=True)
+app.config.update(
+    SITE_ORIGIN=os.getenv("BEAN_SITE_ORIGIN", "").rstrip("/"),
+    BACKUP_DIR=Path(__file__).parent / "db_backup",
+    MONGO_COLLECTION=collection,
+)
+app.register_blueprint(sync)
 
-    template_img.save(img_io, "PNG")
-    img_io.seek(0)
 
+@app.errorhandler(Invalid)
+def invalid(error):
+    return jsonify(error=str(error)), 400
+
+
+@app.errorhandler(PyMongoError)
+def unavailable(_error):
+    return jsonify(error="database"), 503
+
+
+@app.after_request
+def headers(response):
+    if not request.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    return response
+
+
+@app.get("/")
+def index():
+    return render_template(
+        "index.html",
+        config_data=dict(
+            origins=ORIGINS,
+            regions=REGIONS,
+            stock=DEFAULT_STOCK,
+            dimensions=L2437,
+            mode=app.config["MODE"],
+            database=app.config["DB_NAME"],
+        ),
+    )
+
+
+@app.get("/api/workspace")
+def read():
+    document = collection().find_one({"_id": "studio"}, {"_id": 0})
+    if not document:
+        document = dict(revision=0, data=initial_workspace())
+    if request.args.get("revision") == str(document["revision"]):
+        return "", 204
+    document["data"] = workspace(document["data"])
+    return jsonify(document)
+
+
+@app.put("/api/workspace")
+def save():
+    # One Mongo document keeps a profile change and its edited month atomic, even
+    # on standalone MongoDB. A stale browser cannot replace a newer revision.
+    body = obj(request.get_json())
+    revision = body.get("revision")
+    check(type(revision) is int and 0 <= revision < 2**53)
+    data = workspace(body.get("data"))
+    check(len(json.dumps(data, ensure_ascii=False).encode()) < 9 * 1024 * 1024, "size")
+    if not save_workspace(collection(), revision, data):
+        return jsonify(error="conflict"), 409
+    return jsonify(revision=revision + 1, data=data)
+
+
+@app.get("/api/versions")
+def versions():
+    params = {}
+    for key in ("before", "revision"):
+        if key in request.args:
+            value = request.args[key]
+            check(re.fullmatch(r"[0-9]{1,16}", value) and int(value) < 2**53)
+            params[key] = int(value)
+    check(len(params) <= 1)
+    result = read_versions(collection(), **params)
+    if result is None:
+        return jsonify(error="expired"), 404
+    return jsonify(result)
+
+
+def png(image, filename, preview=False, sticker=False):
+    buf = io.BytesIO()
+    if preview:
+        image.thumbnail((720, 1280))
+    options = {}
+    if sticker and not preview:
+        # 鶴屋 L2437, portrait PNG or the same sticker turned on its side.
+        dims = (23.8, 36.8) if image.height > image.width else (36.8, 23.8)
+        options["dpi"] = tuple(px * 25.4 / size for px, size in zip(image.size, dims))
+    image.save(buf, "PNG", compress_level=2, **options)
+    buf.seek(0)
     return send_file(
-        img_io,
-        mimetype="image/png",
-        as_attachment=(action == "download" or action == "download_rotated"),
-        download_name=f"{bean_name}.png",
+        buf, mimetype="image/png", as_attachment=not preview, download_name=f"{filename}.png"
+    )
+
+
+@app.post("/generate")
+def generate():
+    # Retain the original form endpoint, including rotated downloads.
+    form = request.form
+    b = bean(
+        dict(
+            origin=form.get("origin"),
+            name=form.get("bean_name"),
+            english=form.get("bean_english_name", ""),
+            process=form.get("processing", ""),
+            roast=form.get("roast_level", ""),
+            flavor=form.get("flavor", ""),
+        ),
+        legacy=True,
+    )
+    action = request.values.get("action", "download")
+    date = form.get("roasting_date", "")
+    check(len(date) <= 30 and date.isprintable())
+    return png(
+        render_label(dict(bean=b, date=date), action == "download_rotated"),
+        b["name"],
+        preview=action == "preview",
+        sticker=True,
+    )
+
+
+@app.post("/api/label.png")
+def label_png():
+    item = label(request.get_json())
+    return png(
+        render_label(item, request.args.get("rotate") == "1"),
+        item["bean"]["name"],
+        preview=request.args.get("preview") == "1",
+        sticker=True,
+    )
+
+
+@app.post("/api/menu.png")
+def menu_png():
+    item = menu(request.get_json())
+    return png(render_menu(item), item["month"], preview=request.args.get("preview") == "1")
+
+
+@app.post("/api/sheet.pdf")
+def sheet_pdf():
+    return send_file(
+        render_sheet(sheet(request.get_json())),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name="coffee-A4.pdf",
     )
 
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5001)
+    app.run(host="127.0.0.1", port=5001)

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cafe 59 Beans · MongoDB</title>
+  <link rel="icon" href="/static/mark.svg">
+  <link rel="stylesheet" href="/static/css/style.css">
+  <style>
+    [hidden]{display:none!important}
+    main.wrap{width:min(600px,92%);margin:3rem auto;padding:0 0 2rem}
+    .surface{padding:1.5rem;display:grid;gap:1.2rem}
+    .brand{margin-bottom:1.6rem}h1{font-size:1.5rem}
+    table{width:100%;border-collapse:collapse;font-size:.93rem}
+    th,td{text-align:right;padding:8px 0;border-bottom:1px solid var(--line)}
+    th:first-child,td:first-child{text-align:left}
+    #status{overflow-wrap:anywhere}#source{font-size:.9rem;color:var(--muted)}
+    input[type=file]{padding-top:10px;border:none}
+  </style>
+  <script src="/static/js/mongo-sync.js" defer></script>
+</head>
+<body data-origin="{{site}}">
+<main class="wrap">
+  <a href="/" class="brand">Cafe 59 Beans</a>
+  <section class="surface">
+    <h1 id="title"></h1>
+    <p id="source"></p>
+    <label id="file-label"><span></span><input type="file" accept=".json,application/json" id="file"></label>
+    <label><span id="target"></span><select id="mode"><option value="" id="choose"></option>
+      <option value="online" id="atlas"></option><option value="local" id="local"></option></select>
+      <small>{{database}}</small>
+    </label>
+    <button class="primary" id="preview" disabled></button>
+    <div id="report" hidden>
+      <table></table><p class="hint" id="margins"></p>
+      <p id="explanation"></p>
+    </div>
+    <button class="primary" id="apply" hidden></button>
+    <p role="status" id="status"></p>
+  </section>
+</main>
+</body>
+</html>

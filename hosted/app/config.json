@@ -1,0 +1,50 @@
+{
+  "origins": {
+    "衣索比亞": [
+      "Ethiopia",
+      "非洲"
+    ],
+    "肯亞": [
+      "Kenya",
+      "非洲"
+    ],
+    "哥倫比亞": [
+      "Colombia",
+      "中南美洲"
+    ],
+    "哥斯大黎加": [
+      "Costa Rica",
+      "中南美洲"
+    ],
+    "巴拿馬": [
+      "Panama",
+      "中南美洲"
+    ],
+    "薩爾瓦多": [
+      "El Salvador",
+      "中南美洲"
+    ],
+    "印尼": [
+      "Indonesia",
+      "亞洲"
+    ]
+  },
+  "regions": {
+    "非洲": "Africa",
+    "中南美洲": "Latin America",
+    "亞洲": "Asia"
+  },
+  "stock": {
+    "type": "L2437",
+    "left": 8,
+    "top": 10.3,
+    "gapX": 2.5,
+    "gapY": 1.6
+  },
+  "dimensions": {
+    "cols": 5,
+    "rows": 11,
+    "width": 36.8,
+    "height": 23.8
+  }
+}
