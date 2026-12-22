@@ -1,6 +1,6 @@
 import { mailHint, shareSticker } from './sticker-share.js'
 import { $, ui, config, t, esc, button, tool, empty, api, save, download,
-  orderedBeans, dialog, modal, origin } from './core.js'
+  orderedBeans, dialog, origin } from './core.js'
 
 const names = () => ({
   left:t('左邊界','Left'), top:t('上邊界','Top'), gapX:t('水平間距','Column gap'), gapY:t('垂直間距','Row gap'),
@@ -23,9 +23,9 @@ export function distribute() {
 }
 export function queueLabel(item) {
   const {items} = ui.sheet
-  const match = items.find(row => item.id ? row.history === item.id : !row.history && row.bean.id === item.bean.id)
+  const match = items.find(row => row.bean.id === item.bean.id)
   if (match) match.date = item.date
-  else items.push({bean:item.bean, date:item.date, qty:1, history:item.id})
+  else items.push({bean:item.bean, date:item.date, qty:1})
   if (!ui.manual) distribute()
   if (dialog.open) dialog.close()
 }
@@ -34,30 +34,6 @@ export function removeLabel(index) {
   if (!ui.manual || !ui.sheet.items.length) distribute()
 }
 
-export function savedLabels() {
-  modal(t('已存標籤','Saved labels'), ui.data.labels.length ? `
-    <input id="saved-query" type="search" aria-label="${t('搜尋已存標籤','Search labels')}"
-      placeholder="${t('搜尋豆名、產地或日期','Search by name, origin or date')}">
-    <div id="saved-labels"></div>` : empty(t('儲存或下載單張標籤後，就能在這裡重新下載。','Save or download a single label to find it here.')))
-  if (!ui.data.labels.length) return
-  const search = $('#saved-query')
-  search.oninput = () => {
-    const q = search.value.toLowerCase().trim()
-    $('#saved-labels').innerHTML = ui.data.labels.filter(({bean:b,date,saved}) =>
-      [b.name,b.english,b.origin,origin(b.origin),b.process,b.flavor,date,saved].join(' ').toLowerCase().includes(q)
-    ).map(({id,bean:b,date,saved}) => {
-      const attrs = `data-id="${id}"`
-      const queued = ui.sheet.items.some(row => row.history === id)
-      return `<div class="saved-item">
-        <button class="plain" data-action="past-label" ${attrs}><strong>${esc(b.name)}</strong>
-          <small>${esc(origin(b.origin))} · ${date ? t('烘焙 ','Roasted ') + esc(date) : t('儲存 ','Saved ') + esc(saved.slice(0,10))}</small></button>
-        ${tool('quick-download','download',t('下載 PNG ','Download PNG ') + b.name,attrs)}
-        ${tool('print-saved',queued?'check':'plus',t('加入列印清單 ','Add to print list ') + b.name,attrs + (queued?' disabled':''))}
-      </div>`
-    }).join('') || empty(t('找不到符合的標籤','No matching labels'))
-  }
-  search.oninput()
-}
 export function sheetPage() {
   const {stock,items} = ui.sheet
   const custom = stock.left !== config.stock.left || stock.gapX !== config.stock.gapX ||
@@ -68,7 +44,7 @@ export function sheetPage() {
     return `<div class="batch ${item ? 'picked' : ''}">
       <label class="batch-choice">
         <input type="checkbox" data-print="${b.id}" data-index="${index}" ${item ? 'checked' : ''}>
-        <span><strong>${name}</strong><small>${item?.history ? t('已存標籤','Saved label') : esc([t(b.origin,config.origins[b.origin][0]),b.process].filter(Boolean).join(' · '))}</small></span>
+        <span><strong>${name}</strong><small>${esc([origin(b.origin),b.process].filter(Boolean).join(' · '))}</small></span>
       </label>
       ${button('single-label','label','PNG','plain single-label',`data-id="${b.id}" data-index="${index}" aria-label="${esc(t('預覽及下載標籤 ','Preview and download label for ')+b.name)}"`)}
       ${item ? `<div class="batch-fields">
@@ -78,13 +54,11 @@ export function sheetPage() {
     </div>`
   }
   const options = orderedBeans().map(b => {
-    const index = items.findIndex(item=>!item.history && item.bean.id===b.id)
+    const index = items.findIndex(item=>item.bean.id===b.id)
     if (index !== -1) items[index].bean = b
     return row(b,index)
   })
-  items.forEach((item,i) => { if (item.history) options.push(row(item.bean,i)) })
-  return `<div class="heading"><h1>${t('標籤','Labels')}</h1>
-      ${button('saved-labels','history',t('已存標籤','Saved labels'))}</div>
+  return `<div class="heading"><h1>${t('標籤','Labels')}</h1></div>
     <div class="columns sheet-columns"><section class="list-pane">
       <div class="surface layout">
         <div class="stock-head"><strong>鶴屋 L2437</strong><small>A4 · 36.8 × 23.8 mm · 5 × 11 · 55 ${t('枚','labels')}</small></div>
@@ -129,7 +103,6 @@ export async function saveStock() {
 }
 export async function exportSheet(sharing = false) {
   const job = structuredClone(ui.sheet)
-  await saveStock()
   const blob = await api('sheet.pdf',job)
   const name = 'coffee-L2437.pdf'
   if (sharing) await shareSticker(blob,name)

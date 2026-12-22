@@ -5,6 +5,7 @@ const { webkit, devices } = require('playwright')
 const data = structuredClone(require('../db/initial.json'))
 data.beans[0].cost = 440
 data.beans[1].name = '衣索比亞特別長的名稱 水洗微批次'
+data.labels = [{id:'old-label', bean:data.beans[0], date:'2026-11-01', saved:'2026-11-02'}]
 
 async function check() {
   const browser = await webkit.launch()
@@ -12,9 +13,19 @@ async function check() {
     const page = await browser.newPage(devices['iPhone 14 Pro'])
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
-    await page.route('**/api/workspace*', route => route.request().method() === 'GET'
-      ? route.fulfill({json:{revision:1, data}})
-      : route.abort())
+    const writes = []
+    await page.route('**/api/workspace*', route => {
+      if (route.request().method() === 'GET') return route.fulfill({json:{revision:1, data}})
+      writes.push(route.request().method())
+      return route.abort()
+    })
+    await page.addInitScript(() => {
+      window.shared = []
+      Object.defineProperty(navigator, 'canShare', {value:() => true})
+      Object.defineProperty(navigator, 'share', {value:async ({files}) => {
+        window.shared.push(files[0].type)
+      }})
+    })
     // A returning browser may have incompatible copies cached at these fixed URLs.
     const legacy = []
     await page.route(/\/static\/(css\/style\.css|js\/(main|beans)\.js)(\?|$)/, route => {
@@ -51,11 +62,37 @@ async function check() {
     await row.locator('[data-action=make-label]').click()
     await page.locator('dialog #label-image[src]').waitFor()
     assert.equal(await page.locator('dialog h3').textContent(), name)
+    assert.equal(await page.locator('[data-action=save-label]').count(), 0)
     await close()
     await row.locator('.amount:visible').click()
     await page.locator('dialog.price-dialog').waitFor()
+    await close()
+    const click = action => page.locator(`[data-action="${action}"]:visible`).first().click()
+    async function download(action, extension) {
+      const [file] = await Promise.all([page.waitForEvent('download'), click(action)])
+      assert.ok(file.suggestedFilename().endsWith(extension))
+      assert.equal(await file.failure(), null)
+    }
+    await click('make-label')
+    await page.locator('#date').fill('2026-12-10')
+    await download('png', '.png')
+    await download('rotated', '_90.png')
+    await click('share-label')
+    await page.waitForFunction(() => window.shared.length === 1)
+    await click('queue')
+    await page.locator('.paper-proof').waitFor()
+    assert.equal(await page.locator('[data-action=saved-labels]').count(), 0)
+    assert.equal(await page.locator('[data-batch-date]').inputValue(), '2026-12-10')
+    assert.equal(await page.locator('[data-qty]').inputValue(), '55')
+    await page.locator('.layout summary').click()
+    await page.locator('#preset').selectOption('bottom')
+    await download('pdf', '.pdf')
+    await click('share-sheet')
+    await page.waitForFunction(() => window.shared.length === 2)
+    assert.deepEqual(await page.evaluate(() => window.shared), ['image/png', 'application/pdf'])
+    assert.deepEqual(writes, [])
     assert.deepEqual(errors, [])
-    console.log('WebKit inventory checks passed')
+    console.log('WebKit inventory and temporary label checks passed')
   } finally {
     await browser.close()
   }

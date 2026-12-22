@@ -139,9 +139,6 @@ small { overflow-wrap:anywhere; margin-top:3px }
 #rows { border-radius:0; border-inline:0 }
 .menu-key button { color:var(--text); gap:5px; font-size:.86rem; flex:none }
 .menu-key svg,.single-label svg { width:16px; height:16px }
-.saved-item { display:flex; align-items:center; padding:5px 0; border-bottom:1px solid var(--line) }
-.saved-item button.plain { flex:1; align-items:start; flex-direction:column; gap:0; padding:8px 4px; white-space:normal; text-align:left }
-.saved-item small,.saved-item strong { width:100% }
 button.single-label { font-size:.82rem; padding:0 4px; gap:5px; min-height:44px }
 #order-list { margin:0; padding:0; list-style:none; max-height:calc(89dvh - 210px); overflow:auto; overscroll-behavior:contain; border-block:1px solid var(--line) }
 #order-list li { display:flex; align-items:center; padding:7px 0; min-height:59px }

@@ -4,12 +4,7 @@ import { $, ui, config, t, esc, origin, price, orderedBeans, tool, button, bean,
   menuStatus, menuChanged, storeMonth } from './core.js'
 import { icon } from './icons.js'
 
-const historyMode = () => ui.tab === 'labels' && !!ui.labelId
 export function selected() {
-  if (historyMode()) {
-    const item = ui.data.labels.find(item => item.id === ui.labelId)
-    return ui.printPreview ? {...item,date:ui.printPreview.date} : item
-  }
   const b = bean(ui.beanId)
   return b && {bean:b, date:ui.date}
 }
@@ -80,20 +75,18 @@ export function labelPreview() {
   const item = selected()
   if (!item) return
   const b = item.bean
-  const past = historyMode()
   const title = t('標籤預覽','Label preview')
   const content = `<div class="photo">
     <img id="label-image" alt="${esc(b.name)}" data-action="zoom-label">
     ${button('zoom-label','expand',t('放大','Zoom'),'zoom-button')}</div>
     <div class="details">
       <div class="split"><h3>${esc(b.name)}</h3>
-        ${!past ? tool('edit','edit',t('編輯豆款','Edit bean'),`data-id="${b.id}"`) : ''}</div>
+        ${tool('edit','edit',t('編輯豆款','Edit bean'),`data-id="${b.id}"`)}</div>
       <p>${esc([b.roast,b.flavor].filter(Boolean).join('  /  '))}</p>
-      <label class="date">${t('烘焙日期','Roast date')}<input type="date" id="date" value="${esc(item.date)}" ${past ? 'readonly' : ''}></label>
+      <label class="date">${t('烘焙日期','Roast date')}<input type="date" id="date" value="${esc(item.date)}"></label>
       <div class="actions">
         ${button('png','download',t('下載 PNG','Download PNG'),'primary')}
         ${button('rotated','rotate','90°','rotate', 'aria-label="'+t('下載旋轉 90° 的 PNG','Download rotated PNG')+'"')}
-        ${!past ? tool('save-label','save',t('儲存標籤','Save label')) : ''}
       </div>
       <div class="actions sticker-actions">
         ${button('queue','grid',t('加入列印清單','Add to print list'),'plain')}
@@ -191,18 +184,12 @@ export async function submitBean(form) {
   if (dialog.open) dialog.close()
   toast(t('豆款已儲存','Bean saved'))
 }
-export async function keepLabel(item) {
-  const same = ui.data.labels.find(p => JSON.stringify(p.bean) === JSON.stringify(item.bean) && p.date === item.date)
-  if (same) return
-  await save(data => data.labels.unshift({bean:item.bean, date:item.date, id:id(), saved:new Date().toISOString()}))
-}
-export async function exportLabel(action, key) {
-  const item = key ? ui.data.labels.find(row => row.id === key) : selected()
+
+export async function exportLabel(action) {
+  const item = selected()
   const rotate = action === 'rotated'
   const blob = await api('label.png' + (rotate ? '?rotate=1' : ''), item)
   const name = labelName(item) + (rotate ? '_90' : '') + '.png'
-  if (action === 'share-label') {
-    if (!await shareSticker(blob,name)) return
-  } else download(blob,name)
-  if (!key && !item.saved) await keepLabel(item)
+  if (action === 'share-label') return shareSticker(blob,name)
+  download(blob,name)
 }

@@ -1,9 +1,9 @@
 import { backup, backupFile, listVersions, viewVersion, versionAction, restorePrompt, restore } from './backups.js'
 import { $, ui, t, esc, api, button, toast, dialog, modal, bean, problem,
   preview, showReload, menuChanged, flushMenu, showMenuStatus } from './core.js'
-import { library, renderRows, selected, editor, submitBean, updateMenuPrice, labelPreview, keepLabel, exportLabel } from './beans.js'
+import { library, renderRows, selected, editor, submitBean, updateMenuPrice, labelPreview, exportLabel } from './beans.js'
 import { menuPage, previewMenu, openMonth, monthBy, monthPicker, toggleMenu, exportMenu, reorderMenu } from './menu.js'
-import { sheetPage, savedLabels, applyStock, drawSheet, queueLabel, removeLabel, distribute, exportSheet, saveStock } from './sheet.js'
+import { sheetPage, applyStock, drawSheet, queueLabel, removeLabel, distribute, exportSheet, saveStock } from './sheet.js'
 
 const tabs = {
   beans:['咖啡豆庫','Beans'], menu:['每月豆單','Menu'],
@@ -82,23 +82,11 @@ async function action(target) {
       img.src = url
       return
     }
-    case 'save-label':
-      await keepLabel(selected()); return toast(t('已儲存標籤','Label saved'))
-    case 'png': case 'rotated': case 'share-label': case 'quick-download': return exportLabel(a,key)
-    case 'saved-labels': return savedLabels()
-    case 'past-label':
-      ui.labelId = key
-      ui.printPreview = null
-      return labelPreview()
+    case 'png': case 'rotated': case 'share-label': return exportLabel(a)
     case 'single-label':
-      ui.printPreview = ui.sheet.items[index]
-      ui.labelId = ui.printPreview?.history
       ui.beanId = key
-      ui.date = ui.printPreview?.date || ''
+      ui.date = ui.sheet.items[index]?.date || ''
       return labelPreview()
-    case 'print-saved':
-      queueLabel(ui.data.labels.find(item=>item.id===key))
-      break
     case 'queue':
       queueLabel(selected())
       if (ui.tab !== 'labels') { location.hash='labels'; return }

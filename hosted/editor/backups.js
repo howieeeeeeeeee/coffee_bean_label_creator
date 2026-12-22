@@ -17,7 +17,7 @@ export function backup() {
       ${button('download-backup','download',t('下載備份','Download backup'))}
       ${button('import','rotate',t('從備份還原','Restore backup'))}
     </div>
-    <small>${t('備份包含所有豆款、生豆成本、標籤、貼紙邊界與每月豆單。','Backups include beans, green costs, labels, margins and monthly menus.')}</small>
+    <small>${t('備份包含所有豆款、生豆成本、貼紙邊界與每月豆單。','Backups include beans, green costs, margins and monthly menus.')}</small>
     <input id="restore" type="file" accept=".json,application/json" hidden>`)
 }
 
@@ -29,8 +29,8 @@ export function backupFile(version) {
 const stamp = version => new Date(version.createdAt).toLocaleString(t('zh-TW','en-US'),{
   year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',
 }) + ' · v' + version.revision
-const summary = ({beans,menus,labels}) =>
-  t(`${beans} 款豆子 · ${menus} 份豆單 · ${labels} 張標籤`,`${beans} beans · ${menus} menus · ${labels} labels`)
+const summary = ({beans,menus}) =>
+  t(`${beans} 款豆子 · ${menus} 份豆單`,`${beans} beans · ${menus} menus`)
 
 export async function listVersions(target) {
   const {action,id} = target.dataset
@@ -57,9 +57,9 @@ export async function viewVersion(target) {
   const version = await api('versions?revision='+target.dataset.id)
   if (!target.isConnected || !dialog.open) return
   selected = version
-  const {beans, menus, labels, stock} = selected.data
+  const {beans, menus, stock} = selected.data
   modal(t('查看版本','Review version'), `
-    <p>${esc(stamp(selected))}<small>${summary({beans:beans.length,menus:menus.length,labels:labels.length})}</small></p>
+    <p>${esc(stamp(selected))}<small>${summary({beans:beans.length,menus:menus.length})}</small></p>
     <div class="version-preview">
       <details open><summary>${t('豆款 · 半磅豆包 / 十入濾掛','Beans · ½ lb / 10 drip bags')}</summary>
         ${beans.map(b=>`<div class="split"><span>${esc(b.name)}<small>${esc(b.flavor)}</small></span>
@@ -68,9 +68,8 @@ export async function viewVersion(target) {
       <details><summary>${t('每月豆單','Monthly menus')}</summary>${menus.map(m=>`
         <p>${esc(m.month)}<small>${esc(m.items.map(b=>b.name).join(' · '))}</small></p>`).join('')}
       </details>
-      <details><summary>${t('標籤與邊界','Labels and margins')}</summary>
+      <details><summary>${t('貼紙邊界','Sticker margins')}</summary>
         <p>${stock.type} · ${t('左 / 上','Left / top')} ${stock.left} / ${stock.top} mm · ${t('間距','Gaps')} ${stock.gapX} / ${stock.gapY} mm</p>
-        ${labels.map(l=>`<p>${esc(l.bean.name)} · ${esc(l.date || l.saved.slice(0,10))}</p>`).join('')}
       </details>
     </div>
     <div class="actions">
@@ -100,9 +99,9 @@ function confirmRestore(data, name, historical) {
   restoreData = data
   const changed = ui.stockDirty || ui.sheet.items.length
   modal(historical ? t('還原此版本？','Restore this version?') : t('還原備份？','Restore backup?'), `
-    <p>${esc(name)}<small>${summary({beans:data.beans.length,menus:data.menus.length,labels:data.labels.length})}</small></p>
-    <p>${t('這會取代所有人共用的豆庫、豆單、標籤與貼紙邊界。還原前會先下載目前的備份。其他版本仍會保留。',
-    'This replaces the shared beans, menus, labels and margins for everyone. A backup of the current data downloads first. Other versions stay available.')}</p>
+    <p>${esc(name)}<small>${summary({beans:data.beans.length,menus:data.menus.length})}</small></p>
+    <p>${t('這會取代所有人共用的豆庫、豆單與貼紙邊界。還原前會先下載目前的備份。其他版本仍會保留。',
+    'This replaces the shared beans, menus and margins for everyone. A backup of the current data downloads first. Other versions stay available.')}</p>
     ${changed ? `<p class="error">${t('未儲存的變更和列印清單會清除。','Unsaved edits and the print list will be cleared.')}</p>` : ''}
     <div class="actions end">
       ${button(historical ? 'versions' : 'backup','',t('取消','Cancel'))}
