@@ -13,3 +13,5 @@ To copy saved records into MongoDB, open Data & backup, choose Sync to MongoDB a
 Use npm ci, npm run build and the local D1 migration command from the Sites starter before the first local preview. The production migration runs through Sites. Preserve .openai/hosting.json when updating this project.
 
 Run `node --experimental-strip-types --test tests/history.test.mjs` with Node 22.17 or later for the SQLite migration, restore, expiry and rollback tests.
+
+The editor scripts and stylesheet in `editor/` are bundled with the page. Keep them in the build graph so each changed asset gets a new URL. A cached stylesheet from an earlier release can otherwise break the mobile grid. With Playwright and its WebKit browser installed, run `node tests/iphone.cjs` against the local dev server. Pass a preview URL as the first argument to check a production build. This test uses fixture data and blocks legacy asset URLs.
