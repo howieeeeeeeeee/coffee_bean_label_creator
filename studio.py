@@ -129,6 +129,8 @@ def batch_item(data):
 
 def sheet(data):
     layout = {**L2437, **stock(obj(data).get("stock"))}
+    if data.get("calibration") is True:
+        return dict(layout=layout, calibration=True, items=[])
     items = collection(data, "items", batch_item, 60, 1)
     total = sum(item["qty"] for item in items)
     check(total <= 1000, "quantity")
