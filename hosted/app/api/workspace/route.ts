@@ -1,11 +1,13 @@
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb } from '@/db'
 import { workspace } from '@/db/schema'
+import { saveWorkspace } from '@/db/history'
 import initial from '@/db/initial.json'
 import config from '@/app/config.json'
 
 export const dynamic = 'force-dynamic'
+const seed = JSON.stringify(initial)
 const headers = { 'Cache-Control':'private, no-store' }
 const json = (payload:unknown, status=200) => Response.json(payload, {headers,status})
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,50}$/)
@@ -56,12 +58,8 @@ export async function PUT(request:Request) {
   const values = {revision:revision+1, data:JSON.stringify(data)}
   if (new TextEncoder().encode(values.data).length > 1_900_000) return json({error:'size'},413)
   try {
-    const db = getDb()
-    // One atomic compare-and-swap prevents two sessions overwriting each other.
-    const result = revision === 0
-      ? await db.insert(workspace).values({id:1,...values}).onConflictDoNothing().run()
-      : await db.update(workspace).set(values).where(and(eq(workspace.id,1),eq(workspace.revision,revision))).run()
-    if (!result.meta.changes) return json({error:'conflict'},409)
+    const saved = await saveWorkspace(getDb().$client, revision, values.data, seed)
+    if (!saved) return json({error:'conflict'},409)
     return json({revision:values.revision,data})
   } catch { return json({error:'database'},503) }
 }

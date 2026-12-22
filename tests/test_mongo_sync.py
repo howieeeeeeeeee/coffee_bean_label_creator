@@ -40,10 +40,13 @@ def test_preview_apply_preserve_destination_and_prevent_overwrites(setup, tmp_pa
     assert preview.json["summary"]["beans"] == dict(new=1, updated=1, kept=1)
     assert not list(tmp_path.iterdir())
     assert stores["online"].find_one()["data"] == original
+    history = stores["online"].database.workspace_versions
+    assert history.count_documents({}) == 0
     assert post("apply", data, 6).status_code == 409
     response = post("apply", data, preview.json["revision"])
     assert response.status_code == 200
     assert json.loads((tmp_path / response.json["backup"]).read_text()) == original
+    assert history.find_one({"_id": 7})["data"] == original
     new = stores["online"].find_one()
     assert new["revision"] == 8 and len(new["data"]["beans"]) == 10
     assert new["data"]["beans"][0]["price"] == 655

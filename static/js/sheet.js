@@ -1,3 +1,4 @@
+import { mailHint, shareSticker } from './sticker-share.js'
 import { $, ui, config, t, esc, button, tool, empty, api, save, download,
   orderedBeans, dialog, modal, origin } from './core.js'
 
@@ -86,7 +87,7 @@ export function sheetPage() {
       ${button('saved-labels','history',t('已存標籤','Saved labels'))}</div>
     <div class="columns sheet-columns"><section class="list-pane">
       <div class="surface layout">
-        <div class="stock-head"><strong>Herwood L2437</strong><small>A4 · 36.8 × 23.8 mm · 5 × 11 · 55 ${t('枚','labels')}</small></div>
+        <div class="stock-head"><strong>鶴屋 L2437</strong><small>A4 · 36.8 × 23.8 mm · 5 × 11 · 55 ${t('枚','labels')}</small></div>
         <details ${ui.stockOpen || ui.stockDirty ? 'open' : ''}><summary>${t('進紙方向與邊界','Feed direction and margins')} (mm)</summary>
         <label class="feed">${t('貼紙邊界','Stock margins')}
           <select id="preset">
@@ -113,7 +114,9 @@ export function sheetPage() {
       <div class="board"><div id="paper"></div></div>
       <div id="paging"></div><div class="actions">
         ${button('pdf','download',t('下載 PDF','Download PDF'),'primary')}
+        ${button('share-sheet','share',t('分享 PDF','Share PDF'),'plain share-button')}
       </div>
+      ${mailHint()}
     </aside></div>`
 }
 
@@ -124,10 +127,13 @@ export async function saveStock() {
     ui.stockDirty = false
   }
 }
-export async function exportSheet() {
+export async function exportSheet(sharing = false) {
   const job = structuredClone(ui.sheet)
   await saveStock()
-  download(await api('sheet.pdf',job),'coffee-L2437.pdf')
+  const blob = await api('sheet.pdf',job)
+  const name = 'coffee-L2437.pdf'
+  if (sharing) await shareSticker(blob,name)
+  else download(blob,name)
 }
 
 const images = new Map()

@@ -5,7 +5,7 @@ export const config = JSON.parse($('#config').textContent)
 export const ui = {
   lang: localStorage.getItem('lang') === 'en' ? 'en' : 'zh',
   data: null, revision: -1, busy: false, tab: 'beans',
-  beanId: '', labelId: '', drafts: new Map(), showLabel: false, date: '', query: '', origin: '',
+  beanId: '', labelId: '', date: '', query: '', origin: '',
   sheet: { stock: {...config.stock}, items: [] }, page: 0, manual: false, stockDirty: false, stockOpen: false,
   menu: null, menuDirty: false, copyFrom: '', maps: {},
 }
@@ -49,6 +49,7 @@ export function toast(message) {
   toastTimer = setTimeout(() => { live.textContent = ''; document.body.append(live) }, 3200)
 }
 const errors = {
+  expired: ['此版本已過期，請重新開啟版本紀錄。','This version has expired. Reopen version history.'],
   invalid: ['請檢查欄位或備份檔格式。','Check the fields or the format of your backup.'],
   size: ['資料量超過 1.9 MB。','Workspace exceeds 1.9 MB.'],
   database: ['無法讀取豆庫，請稍後重試。','Could not access the shared library. Please try again.'],

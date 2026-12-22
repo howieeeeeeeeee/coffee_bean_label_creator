@@ -7,8 +7,9 @@ from pathlib import Path
 from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, request, send_file
 from pymongo import MongoClient
-from pymongo.errors import DuplicateKeyError, PyMongoError
+from pymongo.errors import PyMongoError
 
+from history import read_versions, save_workspace
 from mongo_sync import sync
 from artwork import render_label, render_menu, render_sheet
 from studio import (
@@ -120,17 +121,24 @@ def save():
     check(type(revision) is int and 0 <= revision < 2**53)
     data = workspace(body.get("data"))
     check(len(json.dumps(data, ensure_ascii=False).encode()) < 9 * 1024 * 1024, "size")
-    try:
-        result = collection().replace_one(
-            {"_id": "studio", "revision": revision},
-            dict(_id="studio", revision=revision + 1, data=data),
-            upsert=revision == 0,
-        )
-    except DuplicateKeyError:
-        return jsonify(error="conflict"), 409
-    if not result.matched_count and not result.upserted_id:
+    if not save_workspace(collection(), revision, data):
         return jsonify(error="conflict"), 409
     return jsonify(revision=revision + 1, data=data)
+
+
+@app.get("/api/versions")
+def versions():
+    params = {}
+    for key in ("before", "revision"):
+        if key in request.args:
+            value = request.args[key]
+            check(re.fullmatch(r"[0-9]{1,16}", value) and int(value) < 2**53)
+            params[key] = int(value)
+    check(len(params) <= 1)
+    result = read_versions(collection(), **params)
+    if result is None:
+        return jsonify(error="expired"), 404
+    return jsonify(result)
 
 
 def png(image, filename, preview=False, sticker=False):
@@ -139,7 +147,7 @@ def png(image, filename, preview=False, sticker=False):
         image.thumbnail((720, 1280))
     options = {}
     if sticker and not preview:
-        # Herwood L2437, portrait PNG or the same sticker turned on its side.
+        # 鶴屋 L2437, portrait PNG or the same sticker turned on its side.
         dims = (23.8, 36.8) if image.height > image.width else (36.8, 23.8)
         options["dpi"] = tuple(px * 25.4 / size for px, size in zip(image.size, dims))
     image.save(buf, "PNG", compress_level=2, **options)

@@ -1,6 +1,7 @@
+import { backup, backupFile, listVersions, viewVersion, versionAction, restorePrompt, restore } from './backups.js'
 import { startTransfer, sendToMac } from './mongo.js'
-import { $, ui, config, t, esc, api, save, button, tool, toast, dialog, modal, bean, problem,
-  download, preview, showReload, today, menuChanged, flushMenu, showMenuStatus } from './core.js'
+import { $, ui, t, esc, api, button, toast, dialog, modal, bean, problem,
+  preview, showReload, menuChanged, flushMenu, showMenuStatus } from './core.js'
 import { library, renderRows, selected, editor, submitBean, updateMenuPrice, labelPreview, keepLabel, exportLabel } from './beans.js'
 import { menuPage, previewMenu, openMonth, monthBy, monthPicker, toggleMenu, exportMenu, reorderMenu } from './menu.js'
 import { sheetPage, savedLabels, applyStock, drawSheet, queueLabel, removeLabel, distribute, exportSheet, saveStock } from './sheet.js'
@@ -9,12 +10,6 @@ const tabs = {
   beans:['咖啡豆庫','Beans'], menu:['每月豆單','Menu'],
   labels:['標籤','Labels'],
 }
-const narrow = window.matchMedia('(max-width: 820px)')
-narrow.addEventListener('change', () => {
-  if (!ui.data) return
-  if (dialog.classList.contains('mobile-label')) dialog.close()
-  if ($('#rows')) renderRows()
-})
 
 function render() {
   $('html').lang = t('zh-Hant-TW','en')
@@ -23,7 +18,8 @@ function render() {
   $('nav').innerHTML = Object.entries(tabs).map(([key,[zh,en]]) =>
     `<a href="#${key}" ${key === ui.tab ? 'aria-current="page"' : ''}>${t(zh,en)}</a>`).join('')
   $('.tools').innerHTML = button('language','',t('EN','繁中'),'plain') +
-    tool('backup','db',t('資料與備份','Data & backup'))
+    button('backup','db',t('資料與備份','Data & backup'),'plain backup-menu',
+      `aria-label="${t('資料與備份','Data & backup')}"`)
   if (!ui.data) return
   if (ui.tab === 'labels') {
     $('main').innerHTML = sheetPage()
@@ -44,32 +40,6 @@ function navigate() {
   window.scrollTo(0,0)
   render()
 }
-function backup() {
-  modal(t('資料與備份','Data & backup'), `
-    <p>${t('ChatGPT Sites 共用豆庫','ChatGPT Sites shared library')}</p>
-    <p class="hint">${t('JSON 備份包含所有豆款、生豆成本、標籤、貼紙邊界與每月豆單。','The JSON file contains bean profiles, green costs, labels, sticker margins and monthly menus.')}</p>
-    <div class="saved-list">${button('download-backup','download',t('下載備份','Download backup'),'primary wide')}
-    ${button('sync-mongo','db',t('同步至 MongoDB','Sync to MongoDB'),'wide')}
-    ${button('import','history',t('從備份還原','Restore backup'),'wide')}</div>
-    <input id="restore" type="file" accept=".json,application/json" hidden>`)
-}
-function backupFile() {
-  download(new Blob([JSON.stringify(ui.data,null,2)],{type:'application/json'}),`coffee-${today()}.json`)
-}
-let restoreData
-async function restorePrompt(file) {
-  if (!file) return
-  if (file.size > 10*1024*1024) throw new Error('size')
-  try { restoreData = JSON.parse(await file.text()) } catch { throw new Error('invalid') }
-  if (restoreData?.version !== 1 || !['beans','labels','menus'].every(k=>Array.isArray(restoreData[k]))) {
-    throw new Error('invalid')
-  }
-  modal(t('還原備份？','Restore backup?'), `<p>${esc(file.name)}</p><p>${t(
-    `將以備份的 ${restoreData.beans.length} 款豆子、${restoreData.labels.length} 張標籤、貼紙邊界及 ${restoreData.menus.length} 份豆單取代目前資料。還原前會先下載現有備份。`,
-    `Replace shared data with ${restoreData.beans.length} beans, ${restoreData.labels.length} labels, sticker margins and ${restoreData.menus.length} menus. A backup of the current data downloads first.`)}</p>
-    <div class="actions end">${button('close','',t('取消','Cancel'))}${button('restore','',t('確認還原','Replace data'),'primary')}</div>`)
-}
-
 async function switchMonth(month) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('invalid')
   await flushMenu()
@@ -94,39 +64,14 @@ async function action(target) {
     case 'sync-file': case 'send-to-mac': return sendToMac(a === 'sync-file')
     case 'download-backup': return backupFile()
     case 'import': return $('#restore').click()
-    case 'restore':
-      backupFile()
-      await save(data => Object.assign(data,restoreData))
-      ui.stockDirty = ui.menuDirty = false
-      ui.drafts.clear()
-      return location.reload()
-    case 'select':
+    case 'versions': case 'newer': case 'older': return listVersions(target)
+    case 'view-version': return viewVersion(target)
+    case 'restore-version': case 'download-version': return versionAction(a)
+    case 'restore': return restore()
     case 'make-label':
-      if (a === 'make-label' && ui.drafts.has(key)) {
-        ui.beanId = key
-        ui.showLabel = false
-        renderRows()
-        return toast(t('請先儲存變更，再製作標籤。','Save your changes before making a label.'))
-      }
       ui.beanId = key
-      ui.showLabel = a === 'make-label'
-      if (narrow.matches) {
-        if (ui.showLabel) labelPreview(true)
-        else editor(key)
-      } else renderRows()
-      return
-    case 'price':
-      if (ui.tab === 'beans' && !narrow.matches) {
-        ui.beanId = key
-        ui.showLabel = false
-        renderRows()
-        const field = $('.inline [name="' + (target.classList.contains('drip') ? 'drip' : 'price') + '"]')
-        field.focus()
-        field.select()
-      } else editor(key,true)
-      return
-    case 'profile': ui.showLabel = false; return labelPreview()
-    case 'reset-profile': ui.drafts.delete(ui.beanId); return labelPreview()
+      return labelPreview()
+    case 'price': return editor(key,true)
     case 'add': case 'edit': return editor(key)
     case 'zoom-label': case 'zoom-menu': {
       const isMenu = a === 'zoom-menu'
@@ -146,13 +91,13 @@ async function action(target) {
     case 'past-label':
       ui.labelId = key
       ui.printPreview = null
-      return labelPreview(true)
+      return labelPreview()
     case 'single-label':
       ui.printPreview = ui.sheet.items[index]
       ui.labelId = ui.printPreview?.history
       ui.beanId = key
       ui.date = ui.printPreview?.date || ''
-      return labelPreview(true)
+      return labelPreview()
     case 'print-saved':
       queueLabel(ui.data.labels.find(item=>item.id===key))
       break
@@ -183,7 +128,7 @@ async function action(target) {
     case 'distribute': distribute(); break
     case 'clear-list': ui.sheet.items = []; distribute(); break
     case 'next-page': case 'prev-page': ui.page += a === 'next-page' ? 1 : -1; return drawSheet()
-    case 'pdf': return exportSheet()
+    case 'pdf': case 'share-sheet': return exportSheet(a === 'share-sheet')
   }
   render()
 }
@@ -234,16 +179,11 @@ document.addEventListener('input',e => {
     if (!e.isComposing) quickTimer = setTimeout(()=>commitPrice(el.form),450)
     return
   }
-  if (el.form?.classList.contains('inline')) {
-    const key = el.form.dataset.id
-    ui.drafts.set(key, {id:key, ...Object.fromEntries(new FormData(el.form))})
-    $('.row.active')?.classList.add('edited')
-    $('[data-action=reset-profile]',el.form).hidden = false
-  }
+  if (el.form?.matches('.bean-form')) el.form.dataset.dirty = 'true'
   if (el.id === 'search') { ui.query = el.value; renderRows() }
   if (el.id === 'date') {
     ui.date = el.value
-    preview($('#label-image',el.closest('.proof,dialog')), 'label', selected())
+    preview($('#label-image',dialog), 'label', selected())
   }
   const {dim,qty,batchDate} = el.dataset
   if (dim || qty != null || batchDate != null) {
@@ -293,14 +233,14 @@ document.addEventListener('visibilitychange',()=>{
 })
 window.addEventListener('hashchange',navigate)
 window.addEventListener('beforeunload',e => {
-  if (ui.typingPrice || ui.menuDirty || ui.stockDirty || ui.drafts.size) { e.preventDefault(); e.returnValue = true }
+  if (ui.typingPrice || ui.menuDirty || ui.stockDirty || $('dialog[open] form[data-dirty]')) { e.preventDefault(); e.returnValue = true }
 })
 async function refresh() {
   if (document.hidden || ui.busy || ui.menuDirty) return
   const revision = ui.revision
   const response = await api('workspace?revision=' + revision)
   if (!response || ui.busy || ui.menuDirty || revision !== ui.revision) return
-  if (dialog.open || ui.menuDirty || ui.stockDirty || ui.drafts.size || document.activeElement?.matches('input,select')) {
+  if (dialog.open || ui.menuDirty || ui.stockDirty || document.activeElement?.matches('input,select')) {
     showReload()
     return
   }

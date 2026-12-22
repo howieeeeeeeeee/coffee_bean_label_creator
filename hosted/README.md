@@ -2,8 +2,14 @@
 
 The Site runs the Traditional Chinese and English editor. Everyone with access can see costs and edit records. Restrict access to trusted users in Sites. The shared workspace is a D1 record with an optimistic revision check. Its initial eight profiles and November 2026 menu are in db/initial.json. No database credentials are included.
 
-The browser generates labels, menus and Herwood L2437 sheets using local fonts, illustrations and jsPDF. The Labels page includes saved PNG history and printing. Each menu change saves automatically. Rapid edits share one pending write at a time. Cleared months remain empty. A quick price edit updates both the profile and the menu in one revision. A4 selections and copy counts last until refresh. Saved margin settings are shared.
+The browser generates labels, menus and 鶴屋 L2437 sheets using local fonts, illustrations and jsPDF. The Labels page includes saved PNG history and printing. Each menu change saves automatically. Rapid edits share one pending write at a time. Cleared months remain empty. A quick price edit updates both the profile and the menu in one revision. A4 selections and copy counts last until refresh. Saved margin settings are shared.
+
+In the library, the pencil opens a bean editor, the tag opens a label preview, and tapping a price edits prices and flavor. Share a sticker PNG or a 鶴屋 L2437 sheet PDF using Share, then choose Mail on iPhone. If sharing is unavailable, download the file to attach it manually.
+
+Open Data & backup → Version history to review, download or restore a previous state. Each successful workspace write saves its pre-edit state when no snapshot exists in the previous ten minutes. Snapshots expire after two calendar months. The indexed cleanup and revision-checked update run in one D1 batch. Restoring affects all editors, downloads a JSON backup of the current state first and leaves other history intact. Anyone who can access this site can also access its retained history.
 
 To copy saved records into MongoDB, open Data & backup, choose Sync to MongoDB and open the preview on the Mac running the companion app. Alternatively download a JSON file and import it into the companion's sync page. The companion connects to MongoDB and asks before writing. The Site itself never receives MongoDB credentials.
 
 Use npm ci, npm run build and the local D1 migration command from the Sites starter before the first local preview. The production migration runs through Sites. Preserve .openai/hosting.json when updating this project.
+
+Run `node --experimental-strip-types --test tests/history.test.mjs` with Node 22.17 or later for the SQLite migration, restore, expiry and rollback tests.

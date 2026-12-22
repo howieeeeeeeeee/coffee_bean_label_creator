@@ -14,7 +14,7 @@ ORIGINS = {
     "印尼": ("Indonesia", "亞洲"),
 }
 REGIONS = {"非洲": "Africa", "中南美洲": "Latin America", "亞洲": "Asia"}
-# Herwood No. 50. The Word page setup and Illustrator cut paths agree on 10.3 mm.
+# 鶴屋 No. 50. The Word page setup and Illustrator cut paths agree on 10.3 mm.
 L2437 = dict(cols=5, rows=11, width=36.8, height=23.8)
 DEFAULT_STOCK = dict(type="L2437", left=8, top=10.3, gapX=2.5, gapY=1.6)
 

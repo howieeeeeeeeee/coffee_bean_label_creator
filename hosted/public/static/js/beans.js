@@ -1,5 +1,6 @@
+import { mailHint, shareSticker } from './sticker-share.js'
 import { $, ui, config, t, esc, origin, price, orderedBeans, tool, button, bean,
-  empty, modal, dialog, save, id, today, toast, preview, download, api, canShare, share,
+  empty, modal, dialog, save, id, today, toast, preview, download, api,
   menuStatus, menuChanged, storeMonth } from './core.js'
 import { icon } from './icons.js'
 
@@ -25,14 +26,13 @@ export function library() {
     <span class="count">${records.length}</span></h1>
     ${addButton()}</div>
     ${!records.length ? empty(t('新增第一款咖啡豆。','Add your first coffee.')) :
-    `<div class="columns"><section class="list-pane">
+    `<section class="list-pane">
       <div class="filters">
         <label class="search">${icon('search')}<input type="search" id="search"
           aria-label="${t('搜尋','Search')}" value="${esc(ui.query)}" placeholder="${t('搜尋豆名、產地或風味','Search beans, origins or flavors')}"></label>
         <label class="origin-filter"><select id="origin" aria-label="${t('產地篩選','Filter by origin')}">
         <option value="">${t('所有產地','All origins')}</option>${options(ui.origin)}</select></label>
-      </div><div id="rows" class="surface"></div></section>
-      <aside id="preview"></aside></div>`}`
+      </div><div id="rows" class="surface"></div></section>`}`
 }
 function matching() {
   const q = ui.query.toLowerCase().trim()
@@ -45,48 +45,42 @@ function matching() {
 export function renderRows() {
   if (!$('#rows')) return
   const items = matching()
-  if (!items.some(item => item.id === ui.beanId)) ui.beanId = items[0]?.id
   const header = `<div class="entry table-head"><span>${t('豆款 / 產地','Coffee / origin')}</span>
     <span class="roast">${t('烘焙度','Roast')}</span>
-    <span class="price-head">${t('半磅豆包','½ lb') + '<span class="phone-only">' + t('十入濾掛','10 drip bags') + '</span>'}</span>
-    <span class="drip">${t('十入濾掛','10 drip bags')}</span>
-    </div>`
+    <span class="notes">${t('風味描述','Flavor notes')}</span>
+    <span>${t('半磅豆包','½ lb')}</span><span>${t('十入濾掛','10 drip bags')}</span>
+    <span>${t('操作','Actions')}</span></div>`
   const rows = items.map(b => {
     const desc = [origin(b.origin), b.process].filter(Boolean).join(' · ')
     const cost = b.cost == null ? '' : `<small class="green-cost">${t('生豆','Green')} ${price(b.cost.toLocaleString('zh-TW'))}${t('／公斤','/kg')}</small>`
-    const active = b.id === ui.beanId
     const attrs = `data-id="${b.id}"`
-    const quick = `data-action="price" ${attrs} aria-label="${esc(t('調整售價 ','Adjust prices for ') + b.name)}"`
-    return `<div class="row ${active ? 'active' : ''} ${ui.drafts.has(b.id) ? 'edited' : ''}">
-      <div class="entry" data-id="${b.id}">
-        <button type="button" class="identity" data-action="select" ${attrs} aria-pressed="${active}">
-          <span><strong>${esc(b.name)}</strong><small>${esc(desc)}</small>${cost}</span>
-        </button>
-        <span class="roast">${esc(b.roast) || '—'}</span>
-        <button class="amount" ${quick}>${price(b.price)}<small class="phone-only">${price(b.drip)}</small></button>
-           <button class="amount drip" ${quick}>${price(b.drip)}</button>
+    const quick = `data-action="price" ${attrs}`
+    const adjust = esc(t('調整售價 ','Adjust prices for ') + b.name)
+    return `<div class="entry row">
+      <div class="identity"><strong>${esc(b.name)}</strong>
+        <div class="bean-info"><small>${esc(desc)}${b.roast ? `<span class="phone-only"> · ${esc(b.roast)}</span>` : ''}</small>${cost}</div>
       </div>
-      ${button('make-label','',t('標籤','Label'),'plain label-link',attrs + ` aria-label="${esc(t('製作標籤 ','Label for ') + b.name)}"`)}
+      <span class="roast">${esc(b.roast) || '—'}</span>
+      <span class="notes">${esc(b.flavor) || '—'}</span>
+      <button class="amount" ${quick} aria-label="${adjust} · ${t('半磅','½ lb')} ${price(b.price)} · ${t('十入','10 drip')} ${price(b.drip)}">
+        <span class="phone-only">${t('半磅','½ lb')} </span>${price(b.price)}
+        <small class="phone-only">${t('十入','10 drip')} ${price(b.drip)}</small>
+      </button>
+      <button class="amount drip" ${quick} aria-label="${adjust} · ${t('十入','10 drip')} ${price(b.drip)}">${price(b.drip)}</button>
+      <div class="bean-tools">
+        ${tool('edit','edit',t('編輯豆款 ','Edit bean ') + b.name,attrs)}
+        ${tool('make-label','label',t('製作標籤 ','Label for ') + b.name,attrs)}
+      </div>
     </div>`
   }).join('')
   $('#rows').innerHTML = rows ? header + rows : empty(t('找不到符合的豆款','No matching beans'))
-  labelPreview()
 }
 
-export function labelPreview(mobile = false) {
+export function labelPreview() {
   const item = selected()
-  if (!mobile && matchMedia('(max-width: 820px)').matches) {
-    $('#preview')?.replaceChildren()
-    return
-  }
-  if (!item) { $('#preview')?.replaceChildren(); return }
+  if (!item) return
   const b = item.bean
   const past = historyMode()
-  if (!past && !mobile && !ui.showLabel) {
-    const values = ui.drafts.get(b.id) || b
-    $('#preview').innerHTML = `<section class="surface inspector">${fields(values,'inline')}</section>`
-    return
-  }
   const title = t('標籤預覽','Label preview')
   const content = `<div class="photo">
     <img id="label-image" alt="${esc(b.name)}" data-action="zoom-label">
@@ -99,21 +93,21 @@ export function labelPreview(mobile = false) {
       <div class="actions">
         ${button('png','download',t('下載 PNG','Download PNG'),'primary')}
         ${button('rotated','rotate','90°','rotate', 'aria-label="'+t('下載旋轉 90° 的 PNG','Download rotated PNG')+'"')}
-        ${canShare() ? tool('share-label','share',t('分享','Share')) : ''}
         ${!past ? tool('save-label','save',t('儲存標籤','Save label')) : ''}
       </div>
-      ${button('queue','grid',t('加入列印清單','Add to print list'),'wide')}
+      <div class="actions sticker-actions">
+        ${button('queue','grid',t('加入列印清單','Add to print list'),'plain')}
+        ${button('share-label','share',t('分享','Share'),'plain share-button')}
+      </div>
+      ${mailHint()}
     </div>`
-  if (mobile) modal(title, content, 'mobile-label')
-  else $('#preview').innerHTML = `<section class="surface proof">
-    ${button('profile','prev',t('返回編輯','Back to editing'),'plain back-edit')}${content}</section>`
-  preview($('#label-image', mobile ? dialog : $('#preview')), 'label', item)
+  modal(title, content, 'label-dialog')
+  preview($('#label-image', dialog), 'label', item)
 }
 
 function fields(b, kind) {
   const quick = kind === 'price'
   const auto = quick && ui.tab === 'menu'
-  const inline = kind === 'inline'
   function input(key, label, max, type = 'text', extra = '') {
     return `<label>${label}<input type="${type}" name="${key}" value="${esc(b[key])}"
       maxlength="${max}" ${extra}></label>`
@@ -138,15 +132,13 @@ function fields(b, kind) {
       <div class="full">${input('flavor',t('風味描述','Flavor notes'),80)}</div>
       ${quick ? '' : privateFields}
     </div>
-    <div class="actions ${inline ? 'profile-actions' : 'end'}">
-    ${auto ? `<small data-menu-status role="status">${menuStatus()}</small>` :
-      inline ? button('make-label','',t('預覽標籤','Preview label'),'plain',`data-id="${b.id}"`) +
-       button('reset-profile','',t('重設','Reset'),'',ui.drafts.has(b.id) ? '' : 'hidden') : button('close','',t('取消','Cancel'))}
+    <div class="actions end">
+    ${auto ? `<small data-menu-status role="status">${menuStatus()}</small>` : button('close','',t('取消','Cancel'))}
     <button class="primary">${auto ? t('完成','Done') : quick ? t('儲存變更','Save changes') : t('儲存豆款','Save bean')}</button></div>
   </form>`
 }
 export function editor(key, quick = false) {
-  const b = (ui.tab === 'menu' && quick ? bean(key) : ui.drafts.get(key) || bean(key)) || {}
+  const b = bean(key) || {}
   if (quick) {
     modal(b.name, `<p class="hint">${esc([origin(b.origin),b.process,b.roast].filter(Boolean).join(' · '))}</p>${fields(b,'price')}`,'price-dialog')
     return
@@ -169,7 +161,7 @@ export function updateMenuPrice(form) {
 }
 
 export async function submitBean(form) {
-  const original = ui.drafts.get(form.dataset.id) || bean(form.dataset.id)
+  const original = bean(form.dataset.id)
   const b = {...original, ...Object.fromEntries(new FormData(form))}
   b.id = form.dataset.id || id()
   for (const key of ['price','drip','cost']) b[key] = b[key] === '' || b[key] == null ? null : Number(b[key])
@@ -185,9 +177,7 @@ export async function submitBean(form) {
       storeMonth(data,menu)
     }
   })
-  ui.drafts.delete(b.id)
   ui.beanId = b.id
-  ui.showLabel = false
   if (!form.dataset.id || !matching().some(item => item.id === b.id)) ui.origin = ui.query = ''
   if (ui.menu) {
     if (updateMonth) {
@@ -211,7 +201,8 @@ export async function exportLabel(action, key) {
   const rotate = action === 'rotated'
   const blob = await api('label.png' + (rotate ? '?rotate=1' : ''), item)
   const name = labelName(item) + (rotate ? '_90' : '') + '.png'
-  if (action === 'share-label') await share(blob,name)
-  else download(blob,name)
+  if (action === 'share-label') {
+    if (!await shareSticker(blob,name)) return
+  } else download(blob,name)
   if (!key && !item.saved) await keepLabel(item)
 }

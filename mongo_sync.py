@@ -5,8 +5,9 @@ import json
 from pathlib import Path
 
 from flask import Blueprint, current_app, jsonify, render_template, request
-from pymongo.errors import DuplicateKeyError, OperationFailure, PyMongoError
+from pymongo.errors import OperationFailure, PyMongoError
 
+from history import save_workspace
 from studio import check, obj, workspace
 
 sync = Blueprint("mongo_sync", __name__)
@@ -87,16 +88,9 @@ def transfer():
         if not changed:
             return jsonify(revision=revision, backup=None)
         saved = backup(old, mode) if doc else None
-        result = target.replace_one(
-            {"_id": "studio", "revision": revision},
-            {"_id": "studio", "revision": revision + 1, "data": data},
-            upsert=not doc,
-        )
-        if not result.matched_count and not result.upserted_id:
+        if not save_workspace(target, revision, data):
             return jsonify(error="conflict"), 409
         return jsonify(revision=revision + 1, backup=saved)
-    except DuplicateKeyError:
-        return jsonify(error="conflict"), 409
     except OperationFailure as error:
         if (
             error.code == 13

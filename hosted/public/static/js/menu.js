@@ -56,8 +56,8 @@ export function menuPage() {
     return `<div class="menu-row">
       <label class="menu-add">
         <input type="checkbox" data-select="${b.id}" ${checked ? 'checked' : ''} ${!checked && items.length === 10 ? 'disabled' : ''}>
-        <span><strong>${title}</strong>
-        <small>${[origin(b.origin),b.process,b.roast].filter(Boolean).map(part=>`<span>${esc(part)}</span>`).join(' · ')}</small>
+        <strong>${title}</strong>
+        <span class="menu-notes"><small>${[origin(b.origin),b.process,b.roast].filter(Boolean).map(part=>`<span>${esc(part)}</span>`).join(' · ')}</small>
         <small>${esc(b.flavor)}</small></span></label>
       <button type="button" class="prices" data-action="price" ${attrs} aria-label="${t('調整售價','Change prices')} ${title}">
         ${price(b.price)}<small>${price(b.drip)}</small></button>
