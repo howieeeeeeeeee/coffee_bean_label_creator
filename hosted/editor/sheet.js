@@ -9,7 +9,7 @@ const count = items => items.reduce((n,item)=>n+item.qty,0)
 const capacity = config.dimensions.cols * config.dimensions.rows
 
 export function applyStock(direction) {
-  const top = {top:10.3, center:9.6, bottom:8.9}[direction]
+  const top = direction === 'bottom' ? 8.9 : config.stock.top
   ui.sheet.stock = {...config.stock,top}
   ui.stockDirty = Object.keys(ui.sheet.stock).some(key=>ui.sheet.stock[key] !== ui.data.stock[key])
 }
@@ -38,7 +38,7 @@ export function removeLabel(index) {
 export function sheetPage() {
   const {stock,items} = ui.sheet
   const custom = stock.left !== config.stock.left || stock.gapX !== config.stock.gapX ||
-    stock.gapY !== config.stock.gapY || ![10.3,9.6,8.9].includes(stock.top)
+    stock.gapY !== config.stock.gapY || ![config.stock.top,8.9].includes(stock.top)
   const row = (b, index) => {
     const item = items[index]
     const name = esc(b.name)
@@ -67,9 +67,8 @@ export function sheetPage() {
         <details ${ui.stockOpen || ui.stockDirty ? 'open' : ''}><summary>${t('進紙方向與邊界','Feed direction and margins')} (mm)</summary>
         <label class="feed">${t('貼紙邊界','Stock margins')}
           <select id="preset">
-            <option value="top" ${stock.top===10.3 ? 'selected' : ''}>${t('原廠設定 · 上 10.3 / 下 8.9','Standard · top 10.3 / bottom 8.9')}</option>
-            <option value="center" ${stock.top===9.6 ? 'selected' : ''}>${t('上下置中 · 各 9.6','Centered · 9.6 each')}</option>
-            <option value="bottom" ${stock.top===8.9 ? 'selected' : ''}>${t('反向進紙 · 上 8.9 / 下 10.3','Reversed · top 8.9 / bottom 10.3')}</option>
+            <option value="top" ${!custom && stock.top===config.stock.top ? 'selected' : ''}>${t('原廠設定 · 上 10.3 / 下 8.9','Standard · top 10.3 / bottom 8.9')}</option>
+            <option value="bottom" ${!custom && stock.top===8.9 ? 'selected' : ''}>${t('反向進紙 · 上 8.9 / 下 10.3','Reversed · top 8.9 / bottom 10.3')}</option>
             <option value="custom" ${custom ? 'selected' : ''} disabled>${t('自訂邊界','Custom margins')}</option>
           </select>
         </label>
