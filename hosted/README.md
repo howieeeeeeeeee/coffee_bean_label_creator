@@ -2,7 +2,7 @@
 
 The Site runs the Traditional Chinese and English editor. Everyone with access can see costs and edit records. Restrict access to trusted users in Sites. The shared workspace is a D1 record with an optimistic revision check. Its initial eight profiles and November 2026 menu are in db/initial.json. No database credentials are included.
 
-The browser generates labels, menus and 鶴屋 L2437 sheets using local fonts, illustrations and jsPDF. The Labels page includes saved PNG history and printing. Each menu change saves automatically. Rapid edits share one pending write at a time. Cleared months remain empty. A quick price edit updates both the profile and the menu in one revision. A4 selections and copy counts last until refresh. Saved margin settings are shared.
+The browser generates labels, menus and 鶴屋 L2437 sheets using local fonts, illustrations and jsPDF. Labels are generated on demand. Previewing, downloading or sharing a PNG or PDF never saves a label or creates a version. Older records remain compatible with backups. Each menu change saves automatically. Rapid edits share one pending write at a time. Cleared months remain empty. A quick price edit updates both the profile and the menu in one revision. A4 selections and copy counts last until refresh. Only Save margins updates the shared sheet settings.
 
 In the library, the pencil opens a bean editor, the tag opens a label preview, and tapping a price edits prices and flavor. Share a sticker PNG or a 鶴屋 L2437 sheet PDF using Share, then choose Mail on iPhone. If sharing is unavailable, download the file to attach it manually.
 

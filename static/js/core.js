@@ -5,7 +5,7 @@ export const config = JSON.parse($('#config').textContent)
 export const ui = {
   lang: localStorage.getItem('lang') === 'en' ? 'en' : 'zh',
   data: null, revision: -1, busy: false, tab: 'beans',
-  beanId: '', labelId: '', date: '', query: '', origin: '',
+  beanId: '', date: '', query: '', origin: '',
   sheet: { stock: {...config.stock}, items: [] }, page: 0, manual: false, stockDirty: false, stockOpen: false,
   menu: null, menuDirty: false, copyFrom: '', maps: {},
 }
