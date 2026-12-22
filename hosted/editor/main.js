@@ -4,7 +4,7 @@ import { $, ui, t, esc, api, button, toast, dialog, modal, bean, problem,
   preview, showReload, menuChanged, flushMenu, showMenuStatus } from './core.js'
 import { library, renderRows, selected, editor, submitBean, updateMenuPrice, labelPreview, exportLabel } from './beans.js'
 import { menuPage, previewMenu, openMonth, monthBy, monthPicker, toggleMenu, exportMenu, reorderMenu } from './menu.js'
-import { sheetPage, applyStock, drawSheet, queueLabel, removeLabel, distribute, exportSheet, saveStock } from './sheet.js'
+import { sheetPage, applyStock, drawSheet, queueLabel, removeLabel, distribute, exportSheet, calibrate, saveStock } from './sheet.js'
 
 const tabs = {
   beans:['咖啡豆庫','Beans'], menu:['每月豆單','Menu'],
@@ -109,6 +109,7 @@ async function action(target) {
       break
     }
     case 'menu-png': case 'share-menu': return exportMenu(a)
+    case 'calibrate': return calibrate()
     case 'save-stock':
       await saveStock()
       return toast(t('已儲存貼紙邊界','Margins saved'))

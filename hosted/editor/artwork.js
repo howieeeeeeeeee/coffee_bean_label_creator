@@ -59,39 +59,47 @@ function label(item, maps, base, rotate) {
   if (rotate) { c.translate(0,778); c.rotate(-Math.PI/2) }
   const b = item.bean
   const handwritten = !item.date
-  if (handwritten) {
-    // Move the divider and the original 烘焙日期 separately. The last 325 px
-    // below the heading give 10 mm of clear space on the L2437.
-    c.fillStyle='#fff'
-    c.fillRect(0,0,778,1194)
-    c.drawImage(base,0,0,778,960,0,-34,778,960)
-    c.drawImage(base,0,960,778,234,0,799,778,234)
-  } else c.drawImage(base,0,0)
+  // Keep the divider but replace the faint date caption in the template.
+  c.fillStyle='#fff'
+  c.fillRect(0,0,778,1194)
+  c.drawImage(base,0,0,778,960,0,handwritten ? -34 : 0,778,960)
   const [englishY,processY,roastY,flavorY,mapY,mapHeight] = handwritten
-    ? [327,b.english ? 395 : 360,506,574,708,168]
-    : [337,b.english ? 422 : 388,556,637,821,246]
+    ? [327,b.english ? 395 : 360,503,574,704,182]
+    : [337,b.english ? 422 : 388,550,632,816,268]
   const text = (value,y,width,size,ink='#333333',spacing=0) =>
     line(c,value,389,y,width,size,ink,'Studio',spacing)
-  text(b.origin,93,675,56,'#333333',6)
+  text(b.origin,88,675,64,'#333333',6)
   if (b.name.length>9) {
     let cut = b.name.indexOf(' ',3)
     if (cut<0 || cut>b.name.length-3) cut=Math.floor(b.name.length/2)
-    text(b.name.slice(0,cut).trim(),190,690,65,'#222222')
-    text(b.name.slice(cut).trim(),264,690,65,'#222222')
-  } else text(b.name,223,690,100,'#222222')
-  text(b.english,englishY,690,39,'#484848')
-  text(b.process,processY,688,52,'#333333',4)
-  text(b.roast,roastY,690,49,'#333333',4)
-  text(b.flavor,flavorY,710,42)
+    text(b.name.slice(0,cut).trim(),177,690,72,'#222222')
+    text(b.name.slice(cut).trim(),259,690,72,'#222222')
+  } else text(b.name,220,690,114,'#222222')
+  text(b.english,englishY,690,44,'#484848')
+  text(b.process,processY,688,60,'#333333',4)
+  text(b.roast,roastY,690,56,'#333333',4)
+  text(b.flavor,flavorY,710,49)
   const map = maps[b.origin]
-  const scale = Math.min(540/map.width,mapHeight/map.height)
+  const scale = Math.min(590/map.width,mapHeight/map.height)
   c.save()
   c.translate(389 - scale*map.width/2,mapY - scale*map.height/2)
   c.scale(scale,scale)
   c.fillStyle='#333333'
   c.fill(new Path2D(map.path))
   c.restore()
-  line(c,item.date,389,1095,690,44,'#333333','Regular',3)
+  // Align the visible ink to the center, leaving 325 px (10 mm) below
+  // the last black pixel when the date is handwritten.
+  const heading = '烘焙日期:'
+  c.font = '700 58px Studio'
+  const bounds = c.measureText(heading)
+  const x = 389 - (bounds.actualBoundingBoxRight - bounds.actualBoundingBoxLeft)/2
+  const y = (handwritten ? 868 : 1029) - bounds.actualBoundingBoxDescent
+  c.fillStyle = c.strokeStyle = '#000'
+  c.lineWidth = 2
+  c.lineJoin = 'round'
+  c.strokeText(heading,x,y)
+  c.fillText(heading,x,y)
+  text(item.date,1095,690,56,'#000',3)
   return c.canvas
 }
 
@@ -150,19 +158,45 @@ async function sheets(job,config,maps,base) {
   await pdfReady
   const {cols,rows,width,height} = config.dimensions
   const {left,top,gapX,gapY} = job.stock
-  const doc = new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true})
+  const doc = new window.jspdf.jsPDF({unit:'mm',format:[210,297],compress:true})
+  doc.__private__.setPdfVersion('1.6')
+  doc.viewerPreferences({PrintScaling:'None'})
+  const capacity = rows*cols
+  const position = slot => [
+    left + (slot%cols)*(width+gapX),
+    top + Math.floor((slot%capacity)/cols)*(height+gapY),
+  ]
+  if (job.calibration) {
+    doc.setProperties({title:'L2437 | A4 | 100%'})
+    doc.setLineWidth(0.15).setDrawColor(115)
+    for (let i=0;i<capacity;i++) {
+      const [x,y] = position(i)
+      doc.rect(x,y,width,height)
+      const cx=x+width/2, cy=y+height/2
+      doc.line(cx-2,cy,cx+2,cy)
+      doc.line(cx,cy-2,cx,cy+2)
+    }
+    doc.setFont('helvetica','bold').setFontSize(8)
+    const [x,y] = position(Math.floor(cols/2))
+    doc.text('TOP  /  L2437',x+width/2,y+6,{align:'center'})
+    doc.text('A4   100%',x+width/2,y+height-4,{align:'center'})
+    // Keep the reference line 100 mm long even for a custom grid.
+    const rulerY=position(Math.floor(capacity/2))[1]+height-7
+    doc.setLineWidth(0.3).setDrawColor(0)
+    doc.line(55,rulerY,155,rulerY)
+    for (const end of [55,155]) doc.line(end,rulerY-1.5,end,rulerY+1.5)
+    doc.text('100 mm',105,rulerY+4,{align:'center'})
+    return doc.output('blob')
+  }
   let slot=0
   for (const [i,item] of job.items.entries()) {
     const img = label(item,maps,base,true)
-    const w = Math.min(width, height*img.width/img.height)
     const bytes = img.toDataURL('image/png')
     img.width=img.height=0
     for (let j=0;j<item.qty;j++,slot++) {
-      const pos=slot%(rows*cols)
-      if (slot && pos===0) doc.addPage()
-      const x = left+(pos%cols)*(width+gapX)+(width-w)/2
-      const y = top+Math.floor(pos/cols)*(height+gapY)
-      doc.addImage(bytes,'PNG',x,y,w,height,'bean'+i,'FAST')
+      if (slot && slot%capacity===0) doc.addPage()
+      const [x,y] = position(slot)
+      doc.addImage(bytes,'PNG',x,y,width,height,'bean'+i,'FAST')
     }
   }
   return doc.output('blob')
@@ -196,6 +230,7 @@ async function dimensions(blob, rotated) {
 }
 
 export async function render(path,data,config,maps,signal) {
+  if (path==='sheet.pdf' && data.calibration) return sheets(data,config)
   const poster=path.startsWith('menu.')
   const small=path.includes('preview=1')
   const rotate=path.includes('rotate=1')

@@ -109,11 +109,13 @@ def test_blank_roast_date_reserves_ten_mm_for_handwriting():
         end = ImageOps.invert(image).getbbox()[axis + 2]
         gap_mm = (image.size[axis] - end) * 36.8 / image.size[axis]
         assert 10 <= gap_mm < 10.1
-    heading = Image.open("static/template.png").crop((0, 960, 778, 1040))
-    assert plain.crop((0, 799, 778, 879)).tobytes() == heading.tobytes()
     dated = render_label(dict(item, date="2026-12-22"))
+    heading = plain.crop((0, 799, 778, 879))
     assert dated.crop((0, 960, 778, 1040)).tobytes() == heading.tobytes()
-    assert ImageOps.invert(dated.crop((0, 1040, 778, 1194))).getbbox()
+    for line in (heading, dated.crop((0, 1040, 778, 1194))):
+        assert line.convert("L").histogram()[0] > 1000
+        left, _, right, _ = ImageOps.invert(line).getbbox()
+        assert (left + right) / 2 == pytest.approx(389, abs=4)
 
 
 def test_private_cost_never_rendered():
@@ -180,6 +182,7 @@ def test_l2437_layout_and_exact_page_break(client):
     )
     pdf = PdfReader(BytesIO(client.post("/api/sheet.pdf", json=job).data))
     assert len(pdf.pages) == 2
+    assert pdf.trailer["/Root"]["/ViewerPreferences"]["/PrintScaling"] == "/None"
     for page, count in zip(pdf.pages, [55, 5]):
         assert float(page.mediabox.width) * 25.4 / 72 == pytest.approx(210, abs=0.001)
         assert float(page.mediabox.height) * 25.4 / 72 == pytest.approx(297, abs=0.001)
@@ -191,8 +194,11 @@ def test_l2437_layout_and_exact_page_break(client):
         ]
         labels = [str(args[0]) for args, op in ops if op == b"Do"]
         assert len(positions) == len(labels) == count
+        for name in set(labels):
+            box = page["/Resources"]["/XObject"][name]["/BBox"]
+            assert [float(v) * 25.4 / 72 for v in box] == pytest.approx([0, 0, 36.8, 23.8], abs=0.002)
         for i, (x, y) in enumerate(positions):
-            assert x == pytest.approx(8 + i % 5 * 39.3 + (36.8 - 23.8 * 1194 / 778) / 2, abs=0.002)
+            assert x == pytest.approx(8 + i % 5 * 39.3, abs=0.002)
             assert y == pytest.approx(10.3 + 23.8 + i // 5 * 25.4, abs=0.002)
         if count == 55:
             assert len(set(labels)) == 3
@@ -201,6 +207,32 @@ def test_l2437_layout_and_exact_page_break(client):
         bad = dict(job, stock=dict(job["stock"], **{key: value}))
         assert client.post("/api/sheet.pdf", json=bad).status_code == 400
     job["items"][0]["qty"] = 0
+    assert client.post("/api/sheet.pdf", json=job).status_code == 400
+
+
+@pytest.mark.parametrize("top,bottom", [(10.3, 8.9), (9.6, 9.6), (8.9, 10.3)])
+def test_calibration_uses_the_same_55_positions_and_has_a_100mm_reference(client, top, bottom):
+    job = dict(stock=dict(DEFAULT_STOCK, top=top), calibration=True)
+    response = client.post("/api/sheet.pdf", json=job)
+    assert response.status_code == 200
+    pdf = PdfReader(BytesIO(response.data))
+    assert len(pdf.pages) == 1
+    assert pdf.trailer["/Root"]["/ViewerPreferences"]["/PrintScaling"] == "/None"
+    ops = pdf.pages[0].get_contents().operations
+    frames = [args for args, op in ops if op == b"re"]
+    assert len(frames) == 55
+    for i, frame in enumerate(frames):
+        x, y, w, h = (float(v) * 25.4 / 72 for v in frame)
+        assert (w, h) == pytest.approx((36.8, 23.8), abs=0.002)
+        assert x == pytest.approx(8 + (i % 5) * (36.8 + 2.5), abs=0.002)
+        assert 297 - y - h == pytest.approx(top + (i // 5) * (23.8 + 1.6), abs=0.002)
+    assert y == pytest.approx(bottom, abs=0.002)
+    lines = [
+        (args, end) for (args, op), (end, op2) in zip(ops, ops[1:]) if op == b"m" and op2 == b"l"
+    ]
+    assert max(float(b[0] - a[0]) * 25.4 / 72 for a, b in lines) == pytest.approx(100, abs=0.002)
+    assert client.get("/api/workspace").json["revision"] == 0
+    job["stock"]["top"] = 24
     assert client.post("/api/sheet.pdf", json=job).status_code == 400
 
 

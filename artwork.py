@@ -71,41 +71,46 @@ def render_label(item, rotated=False):
     b = item["bean"]
     template = asset("template.png")
     handwritten = not item["date"]
+    # Keep the original divider. Typeset the date in solid black for small prints.
+    image = Image.new(template.mode, template.size, "white")
+    image.paste(template.crop((0, 0, template.width, 960)), (0, -34 if handwritten else 0))
     if handwritten:
-        # The template includes both the divider and 烘焙日期. The heading ends
-        # at y=1030. Moving it up 161 px leaves 325 px (10 mm) for handwriting.
-        image = Image.new(template.mode, template.size, "white")
-        image.paste(template.crop((0, 0, template.width, 960)), (0, -34))
-        image.paste(template.crop((0, 960, template.width, template.height)), (0, 799))
         english_y, process_y = 327, 395 if b["english"] else 360
-        roast_y, flavor_y, map_y, map_height = 506, 574, 708, 168
+        roast_y, flavor_y, map_y, map_height = 503, 574, 704, 182
     else:
-        image = template.copy()
         english_y, process_y = 337, 422 if b["english"] else 388
-        roast_y, flavor_y, map_y, map_height = 556, 637, 821, 246
+        roast_y, flavor_y, map_y, map_height = 550, 632, 816, 268
     draw = ImageDraw.Draw(image)
     center = image.width / 2
-    line(draw, b["origin"], center, 93, 675, 56, "#333333", tracking=6)
+    line(draw, b["origin"], center, 88, 675, 64, "#333333", tracking=6)
     title = b["name"]
     if len(title) > 9:
         cut = title.find(" ", 3)
         if cut < 0 or cut > len(title) - 3:
             cut = len(title) // 2
-        for part, y in zip([title[:cut], title[cut:]], [190, 264]):
-            line(draw, part.strip(), center, y, 690, 65, "#222222")
+        for part, y in zip([title[:cut], title[cut:]], [177, 259]):
+            line(draw, part.strip(), center, y, 690, 72, "#222222")
     else:
-        line(draw, title, center, 223, 690, 100, "#222222")
-    line(draw, b["english"], center, english_y, 690, 39, "#484848")
-    line(draw, b["process"], center, process_y, 688, 52, "#333333", tracking=4)
-    line(draw, b["roast"], center, roast_y, 690, 49, "#333333", tracking=4)
-    line(draw, b["flavor"], center, flavor_y, 710, 42, "#333333")
+        line(draw, title, center, 220, 690, 114, "#222222")
+    line(draw, b["english"], center, english_y, 690, 44, "#484848")
+    line(draw, b["process"], center, process_y, 688, 60, "#333333", tracking=4)
+    line(draw, b["roast"], center, roast_y, 690, 56, "#333333", tracking=4)
+    line(draw, b["flavor"], center, flavor_y, 710, 49, "#333333")
     origin = country(b["origin"])
-    scale = min(540 / origin.width, map_height / origin.height)
+    scale = min(590 / origin.width, map_height / origin.height)
     icon = origin.resize(
         (round(origin.width * scale), round(origin.height * scale)), Image.Resampling.LANCZOS
     )
     image.paste(icon, ((image.width - icon.width) // 2, map_y - icon.height // 2), icon)
-    line(draw, item["date"], center, 1095, 690, 44, "#333333", REGULAR, tracking=3)
+    heading = "烘焙日期:"
+    face = font(BOLD, 58)
+    mask, (dx, dy) = face.getmask2(heading, stroke_width=1)
+    left, _, right, bottom = mask.getbbox()
+    # Leave the last 325 px (10 mm) completely clear for handwriting.
+    y = (869 if handwritten else 1030) - bottom - dy
+    x = round(center - (left + right) / 2) - dx
+    draw.text((x, y), heading, fill="black", font=face, stroke_width=1)
+    line(draw, item["date"], center, 1095, 690, 56, "#000000", BOLD, tracking=3)
     return image.transpose(Image.Transpose.ROTATE_90) if rotated else image
 
 
@@ -188,29 +193,56 @@ def render_menu(menu):
 
 def render_sheet(sheet):
     out = BytesIO()
-    pdf = canvas.Canvas(out, pagesize=A4, pageCompression=1)
+    pdf = canvas.Canvas(out, pagesize=A4, pageCompression=1, pdfVersion=(1, 6))
+    pdf.setViewerPreference("PrintScaling", "None")
     pdf.setTitle("Coffee labels | A4")
     layout = sheet["layout"]
     w, h = layout["width"], layout["height"]
     capacity = layout["cols"] * layout["rows"]
+
+    def position(slot):
+        row, col = divmod(slot % capacity, layout["cols"])
+        x = layout["left"] + col * (w + layout["gapX"])
+        top = layout["top"] + row * (h + layout["gapY"])
+        return x * mm, A4[1] - (top + h) * mm
+
+    if sheet.get("calibration"):
+        pdf.setTitle("L2437 | A4 | 100%")
+        pdf.setLineWidth(0.15 * mm)
+        pdf.setStrokeGray(0.45)
+        for slot in range(capacity):
+            x, y = position(slot)
+            pdf.rect(x, y, w * mm, h * mm)
+            cx, cy = x + w * mm / 2, y + h * mm / 2
+            pdf.line(cx - 2 * mm, cy, cx + 2 * mm, cy)
+            pdf.line(cx, cy - 2 * mm, cx, cy + 2 * mm)
+        pdf.setFont("Helvetica-Bold", 8)
+        x, y = position(layout["cols"] // 2)
+        pdf.drawCentredString(x + w * mm / 2, y + (h - 6) * mm, "TOP  /  L2437")
+        pdf.drawCentredString(x + w * mm / 2, y + 4 * mm, "A4   100%")
+        # A fixed ruler distinguishes print scaling from a feed offset.
+        _, y = position(capacity // 2)
+        y += 7 * mm
+        pdf.setStrokeGray(0)
+        pdf.setLineWidth(0.3 * mm)
+        pdf.line(55 * mm, y, 155 * mm, y)
+        for x in (55, 155):
+            pdf.line(x * mm, y - 1.5 * mm, x * mm, y + 1.5 * mm)
+        pdf.drawCentredString(105 * mm, y - 4 * mm, "100 mm")
+
     slot = 0
     for item in sheet["items"]:
         image = render_label(item, rotated=w > h)
-        scale = min(w / image.width, h / image.height)
-        iw, ih = image.width * scale, image.height * scale
         # Reuse one PDF image per design, even over multiple pages.
         name = f"label{slot}"
-        pdf.beginForm(name, 0, 0, iw * mm, ih * mm)
-        pdf.drawImage(ImageReader(image), 0, 0, iw * mm, ih * mm)
+        pdf.beginForm(name, 0, 0, w * mm, h * mm)
+        pdf.drawImage(ImageReader(image), 0, 0, w * mm, h * mm)
         pdf.endForm()
         for _ in range(item["qty"]):
             if slot and slot % capacity == 0:
                 pdf.showPage()
-            row, col = divmod(slot % capacity, layout["cols"])
-            x = layout["left"] + col * (w + layout["gapX"]) + (w - iw) / 2
-            y = layout["top"] + row * (h + layout["gapY"]) + (h - ih) / 2
             pdf.saveState()
-            pdf.translate(x * mm, A4[1] - (y + ih) * mm)
+            pdf.translate(*position(slot))
             pdf.doForm(name)
             pdf.restoreState()
             slot += 1

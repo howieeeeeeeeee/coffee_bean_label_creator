@@ -202,11 +202,12 @@ def menu_png():
 
 @app.post("/api/sheet.pdf")
 def sheet_pdf():
+    job = sheet(request.get_json())
     return send_file(
-        render_sheet(sheet(request.get_json())),
+        render_sheet(job),
         mimetype="application/pdf",
         as_attachment=True,
-        download_name="coffee-A4.pdf",
+        download_name="L2437-calibration.pdf" if job.get("calibration") else "coffee-A4.pdf",
     )
 
 
