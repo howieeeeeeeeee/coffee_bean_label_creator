@@ -16,4 +16,4 @@ Run `node --experimental-strip-types --test tests/history.test.mjs` with Node 22
 
 The editor scripts and stylesheet in `editor/` are bundled with the page. Keep them in the build graph so each changed asset gets a new URL. A cached stylesheet from an earlier release can otherwise break the mobile grid. With Playwright and its WebKit browser installed, run `node tests/iphone.cjs` against the local dev server. Pass a preview URL as the first argument to check a production build. This test uses fixture data and blocks legacy asset URLs.
 
-Under Feed direction and margins, download a test sheet and print it on plain A4 at 100%. The reference line should measure 100 mm. The 55 cells use 39.3 mm horizontal and 25.4 mm vertical pitch. The standard top margin is 10.3 mm. Centered and reversed presets use 9.6 and 8.9 mm respectively. Each preset keeps the 1.6 mm row gap.
+Under Feed direction and margins, download a test sheet and print it on plain A4 at 100%. The reference line should measure 100 mm. The 55 cells use 39.3 mm horizontal and 25.4 mm vertical pitch. The standard top margin is 10.3 mm. Reversed feed uses 8.9 mm. Both presets keep the 1.6 mm row gap.
