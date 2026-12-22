@@ -1,3 +1,6 @@
-Flask
-Pillow
-gunicorn
+Flask>=3.1,<4
+Pillow>=11.3,<13
+gunicorn>=23
+pymongo>=4.10,<5
+python-dotenv>=1,<2
+reportlab>=4.2,<5
