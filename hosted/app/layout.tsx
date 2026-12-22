@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next"
+import "../editor/style.css"
 
 export const metadata: Metadata = {
   title: "Cafe 59 Beans · 咖啡豆庫",
@@ -10,7 +11,6 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="zh-Hant-TW">
-      <head><link rel="stylesheet" href="/static/css/style.css" /></head>
       <body>{children}</body>
     </html>
   )

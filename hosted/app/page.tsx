@@ -5,13 +5,9 @@ import config from "./config.json"
 
 export default function Home() {
   useEffect(() => {
-    // Initialize the standalone editor only after React has hydrated its shell.
-    if (document.getElementById("studio-script")) return
-    const boot = document.createElement("script")
-    boot.id = "studio-script"
-    boot.type = "module"
-    boot.src = "/static/js/main.js"
-    document.body.appendChild(boot)
+    // Load the DOM editor after hydration. The build fingerprints the stylesheet
+    // and this entire module graph so browsers cannot mix editor releases.
+    void import("../editor/main.js")
   }, [])
   return <>
     <script id="config" type="application/json" dangerouslySetInnerHTML={{__html:JSON.stringify(config)}} />
